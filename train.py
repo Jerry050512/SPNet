@@ -42,7 +42,7 @@ train_depth_root = opt.depth_label_root
 val_image_root   = opt.test_rgb_root
 val_gt_root      = opt.test_gt_root
 val_depth_root   = opt.test_depth_root
-save_path        = opt.save_path
+save_path        = "/hy-tmp/output/"
 
 
 if not os.path.exists(save_path):
@@ -54,8 +54,8 @@ train_loader = get_loader(train_image_root, train_gt_root,train_depth_root, batc
 test_loader  = test_dataset(val_image_root, val_gt_root,val_depth_root, opt.trainsize)
 total_step   = len(train_loader)
 
-
-logging.basicConfig(filename=save_path+'log.log',format='[%(asctime)s-%(filename)s-%(levelname)s:%(message)s]', level = logging.INFO,filemode='a',datefmt='%Y-%m-%d %I:%M:%S %p')
+log_path = os.path.join(save_path, "result.log")
+logging.basicConfig(filename=log_path, format='[%(asctime)s-%(filename)s-%(levelname)s:%(message)s]', level=logging.INFO, filemode='a', datefmt='%Y-%m-%d %I:%M:%S %p')
 logging.info("BBSNet_unif-Train")
 logging.info("Config")
 logging.info('epoch:{};lr:{};batchsize:{};trainsize:{};clip:{};decay_rate:{};load:{};save_path:{};decay_epoch:{}'.format(opt.epoch,opt.lr,opt.batchsize,opt.trainsize,opt.clip,opt.decay_rate,opt.load,save_path,opt.decay_epoch))
@@ -65,8 +65,6 @@ CE   = torch.nn.BCEWithLogitsLoss()
 
 step = 0
 writer     = SummaryWriter(save_path+'summary')
-best_mae   = 1
-best_epoch = 0
 
 print(len(train_loader))
 
@@ -125,13 +123,13 @@ def train(train_loader, model, optimizer, epoch,save_path):
         writer.add_scalar('Loss-epoch', loss_all, global_step=epoch)
         
         if (epoch) % 5 == 0:
-            torch.save(model.state_dict(), save_path+'HyperNet_epoch_{}.pth'.format(epoch))
-            
-    except KeyboardInterrupt: 
+            torch.save(model.state_dict(), '/hy-tmp/output/checkpoint.pth')
+
+    except KeyboardInterrupt:
         print('Keyboard Interrupt: save model and exit.')
-        if not os.path.exists(save_path):
-            os.makedirs(save_path)
-        torch.save(model.state_dict(), save_path+'HyperNet_epoch_{}.pth'.format(epoch+1))
+        if not os.path.exists('/hy-tmp/output/'):
+            os.makedirs('/hy-tmp/output/')
+        torch.save(model.state_dict(), '/hy-tmp/output/checkpoint.pth')
         print('save checkpoints successfully!')
         raise
         
@@ -139,7 +137,6 @@ def train(train_loader, model, optimizer, epoch,save_path):
         
 #test function
 def val(test_loader,model,epoch,save_path):
-    global best_mae,best_epoch
     model.eval()
     with torch.no_grad():
         mae_sum=0
@@ -158,17 +155,8 @@ def val(test_loader,model,epoch,save_path):
             
         mae = mae_sum/test_loader.size
         writer.add_scalar('MAE', torch.tensor(mae), global_step=epoch)
-        print('Epoch: {} MAE: {} ####  bestMAE: {} bestEpoch: {}'.format(epoch,mae,best_mae,best_epoch))
-        if epoch==1:
-            best_mae = mae
-        else:
-            if mae<best_mae:
-                best_mae   = mae
-                best_epoch = epoch
-                torch.save(model.state_dict(), save_path+'SPNet_epoch_best.pth')
-                print('best epoch:{}'.format(epoch))
-                
-        logging.info('#TEST#:Epoch:{} MAE:{} bestEpoch:{} bestMAE:{}'.format(epoch,mae,best_epoch,best_mae))
+        print('Epoch: {} MAE: {}'.format(epoch,mae))
+        logging.info('#TEST#:Epoch:{} MAE:{}'.format(epoch,mae))
  
 if __name__ == '__main__':
     print("Start train...")
